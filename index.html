@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô hình Radian tương tác</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Be Vietnam Pro', sans-serif;
+            touch-action: none; /* Vô hiệu hóa hành động chạm mặc định của trình duyệt */
+        }
+        .highlight {
+            color: #2563eb; /* blue-600 */
+            font-weight: 700;
+        }
+        #radianCanvas {
+            cursor: pointer;
+        }
+        /* Kiểu cho thanh trượt bán kính trực quan */
+        .slider-container {
+            position: relative;
+            padding: 8px 0;
+        }
+        #radius-visual {
+            position: absolute;
+            top: 14px;
+            left: 0;
+            height: 8px;
+            background-color: #4f46e5; /* indigo-600 */
+            border-radius: 9999px;
+            pointer-events: none; /* Cho phép click xuyên qua */
+        }
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+            width: 100%;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: #4338ca; /* indigo-700 */
+            cursor: pointer;
+            margin-top: -10px; /* Điều chỉnh để căn giữa với track mỏng hơn */
+            position: relative;
+            z-index: 2;
+        }
+        input[type=range]::-moz-range-thumb {
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: #4338ca; /* indigo-700 */
+            cursor: pointer;
+            position: relative;
+            z-index: 2;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px; /* Làm thanh trượt mỏng lại */
+            cursor: pointer;
+            background: #e5e7eb; /* gray-200 */
+            border-radius: 9999px;
+        }
+         input[type=range]::-moz-range-track {
+            width: 100%;
+            height: 4px; /* Làm thanh trượt mỏng lại */
+            cursor: pointer;
+            background: #e5e7eb; /* gray-200 */
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+    <div class="container mx-auto p-4 md:p-8 max-w-5xl">
+        <div class="bg-white rounded-2xl shadow-lg p-6 md:p-8">
+            <h1 class="text-2xl md:text-3xl font-bold text-center text-gray-800 mb-6">Mô hình Trực quan về Radian</h1>
+
+             <div class="mt-8 text-center text-sm text-gray-500">
+                <p>Giáo viên: Trần Hồng Dân</p>
+                <p>Trường: THPT Số 1 Trần Phú</p>
+            </div>
+
+
+            <div class="flex flex-col lg:flex-row gap-8 items-center">
+                <!-- Vùng vẽ canvas -->
+                <div class="w-full lg:w-1/2 flex justify-center">
+                    <canvas id="radianCanvas" width="320" height="320"></canvas>
+                </div>
+
+                <!-- Vùng điều khiển và thông tin -->
+                <div class="w-full lg:w-1/2 space-y-4">
+                     <div class="bg-gray-50 p-4 rounded-lg">
+                        <label for="radiusSlider" class="block text-sm font-medium text-gray-700 mb-2">Điều chỉnh bán kính:</label>
+                        <div class="slider-container">
+                             <div id="radius-visual"></div>
+                             <input id="radiusSlider" type="range" min="60" max="140" step="1" value="120" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 text-center">
+                        <div class="bg-blue-50 p-4 rounded-lg">
+                            <p class="text-sm text-blue-800">Góc (rad)</p>
+                            <p id="angleRad" class="text-xl font-bold text-blue-900">1.00</p>
+                        </div>
+                        <div class="bg-green-50 p-4 rounded-lg">
+                            <p class="text-sm text-green-800">Góc (độ)</p>
+                            <p id="angleDeg" class="text-xl font-bold text-green-900">57.3°</p>
+                        </div>
+                        <div class="bg-purple-50 p-4 rounded-lg">
+                            <p class="text-sm text-purple-800">Bán kính (R)</p>
+                            <p id="radiusText" class="text-xl font-bold text-purple-900">120</p>
+                        </div>
+                        <div class="bg-red-50 p-4 rounded-lg">
+                            <p class="text-sm text-red-800">Độ dài cung (s)</p>
+                            <p id="arcLengthText" class="text-xl font-bold text-red-900">120.00</p>
+                        </div>
+                    </div>
+                     <div id="infoBox" class="p-4 rounded-lg text-center transition-all duration-300">
+                        <!-- Thông báo sẽ được cập nhật bằng JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('radianCanvas');
+        const ctx = canvas.getContext('2d');
+        const radiusSlider = document.getElementById('radiusSlider');
+        const radiusVisual = document.getElementById('radius-visual');
+
+        const angleRadText = document.getElementById('angleRad');
+        const angleDegText = document.getElementById('angleDeg');
+        const radiusText = document.getElementById('radiusText');
+        const arcLengthText = document.getElementById('arcLengthText');
+        const infoBox = document.getElementById('infoBox');
+
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2;
+        
+        // --- Cấu hình cho chức năng Hút (Snapping) ---
+        const snapPoints = [0, 1, 2, 3, 4, 5, 6, Math.PI / 2, Math.PI, (3 * Math.PI) / 2, 2 * Math.PI];
+        const snapThreshold = 0.1; // Độ nhạy khi hút, đơn vị radian
+        let isSnapped = false;
+        
+        let isDragging = false;
+        let currentAngle = 1; // Góc bây giờ là góc lượng giác (CCW)
+        let dynamicRadius = 120;
+
+        function drawSnapPoints() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+            for (const point of snapPoints) {
+                const x = centerX + dynamicRadius * Math.cos(point);
+                const y = centerY - dynamicRadius * Math.sin(point); // Đảo chiều y
+                ctx.beginPath();
+                ctx.arc(x, y, 2, 0, 2 * Math.PI); /* Làm điểm hút nhỏ lại */
+                ctx.fill();
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawSnapPoints();
+            
+            const isOneRadian = Math.abs(currentAngle - 1) < 0.05;
+
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, dynamicRadius, 0, 2 * Math.PI);
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Bán kính cố định OA
+            ctx.beginPath();
+            ctx.moveTo(centerX, centerY);
+            ctx.lineTo(centerX + dynamicRadius, centerY);
+            ctx.strokeStyle = isOneRadian ? '#4f46e5' : '#64748b';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            // Bán kính quay OB
+            ctx.beginPath();
+            ctx.moveTo(centerX, centerY);
+            // Đảo chiều y cho sin để quay ngược chiều kim đồng hồ
+            ctx.lineTo(centerX + dynamicRadius * Math.cos(currentAngle), centerY - dynamicRadius * Math.sin(currentAngle));
+            ctx.strokeStyle = isOneRadian ? '#4f46e5' : '#64748b';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Vẽ cung tròn s
+            if (currentAngle > 0) {
+                ctx.beginPath();
+                // SỬA LỖI & HOÀN THIỆN:
+                // Để vẽ cung lượng giác (ngược chiều kim đồng hồ) trong hệ tọa độ canvas (vốn quay xuôi chiều kim đồng hồ),
+                // ta phải bắt đầu từ góc -currentAngle và vẽ xuôi chiều kim đồng hồ (tham số false) về điểm 0.
+                // Thao tác này sẽ tạo ra cung tròn chính xác ở đúng vị trí mong muốn.
+                ctx.arc(centerX, centerY, dynamicRadius, -currentAngle, 0, false);
+                ctx.strokeStyle = isOneRadian ? '#dc2626' : '#ef4444';
+                ctx.lineWidth = 4;
+                ctx.stroke();
+            }
+
+            ctx.font = '14px "Be Vietnam Pro"';
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath(); ctx.arc(centerX, centerY, 5, 0, 2 * Math.PI); ctx.fill();
+            ctx.fillText('O', centerX - 15, centerY + 5);
+
+            ctx.beginPath(); ctx.arc(centerX + dynamicRadius, centerY, 5, 0, 2 * Math.PI); ctx.fill();
+            ctx.fillText('A', centerX + dynamicRadius + 5, centerY + 5);
+
+            // Điểm B
+            ctx.fillStyle = isSnapped ? '#16a34a' : '#1e293b'; // green-600 or slate-800
+            const pointBx = centerX + dynamicRadius * Math.cos(currentAngle);
+            const pointB_y = centerY - dynamicRadius * Math.sin(currentAngle); // Đảo chiều y
+            ctx.beginPath(); 
+            ctx.arc(pointBx, pointB_y, isSnapped ? 7 : 5, 0, 2 * Math.PI); 
+            ctx.fill();
+            ctx.fillStyle = '#1e293b';
+            ctx.fillText('B', pointBx + 5, pointB_y + 5);
+            
+            // Nhãn R và s
+            ctx.font = '16px "Be Vietnam Pro"';
+            ctx.fillStyle = isOneRadian ? '#4f46e5' : '#64748b';
+            ctx.fillText('R', centerX + dynamicRadius / 2 - 8, centerY - 8);
+
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            // Logic xoay chữ "s" đã đúng: xoay ngược chiều kim đồng hồ một nửa góc
+            // để chữ "s" luôn ở giữa cung tròn.
+            ctx.rotate(-currentAngle / 2);
+            ctx.fillStyle = isOneRadian ? '#dc2626' : '#ef4444';
+            ctx.fillText('s', dynamicRadius + 15, 0);
+            ctx.restore();
+        }
+
+        function update() {
+            const arcLen = (currentAngle * dynamicRadius);
+            
+            draw();
+
+            angleRadText.textContent = currentAngle.toFixed(2);
+            angleDegText.textContent = (currentAngle * 180 / Math.PI).toFixed(1) + '°';
+            radiusText.textContent = dynamicRadius;
+            arcLengthText.textContent = arcLen.toFixed(2);
+            
+            const isOneRadian = Math.abs(currentAngle - 1) < 0.05;
+
+            if (isOneRadian) {
+                infoBox.innerHTML = `<strong>TUYỆT VỜI!</strong> Độ dài cung (<span class="text-red-600 font-bold">${arcLen.toFixed(2)}</span>) bằng bán kính (<span class="text-indigo-600 font-bold">${dynamicRadius}</span>). Đây chính là <span class="highlight text-blue-600">1 radian</span>.`;
+                infoBox.className = 'p-4 rounded-lg text-center transition-all duration-300 bg-emerald-100 text-emerald-800';
+            } else if (isSnapped && currentAngle > 0) {
+                 infoBox.innerHTML = `Đã hút vào điểm <span class="highlight text-green-600">${currentAngle.toFixed(2)} rad</span>.`;
+                 infoBox.className = 'p-4 rounded-lg text-center transition-all duration-300 bg-green-100 text-green-800';
+            } else {
+                 if (isDragging) {
+                    infoBox.innerHTML = `Kéo để tìm góc mà <span class="highlight text-red-600">s</span> bằng <span class="highlight text-indigo-600">R</span>.`;
+                    infoBox.className = 'p-4 rounded-lg text-center transition-all duration-300 bg-blue-100 text-blue-800';
+                } else {
+                    infoBox.innerHTML = `<strong>Kéo hình tròn</strong> để đổi góc, hoặc <strong>dùng thanh trượt</strong> để đổi bán kính.`;
+                    infoBox.className = 'p-4 rounded-lg text-center transition-all duration-300 bg-yellow-100 text-yellow-800';
+                }
+            }
+        }
+        
+        function getEventPosition(canvas, event) {
+            const rect = canvas.getBoundingClientRect();
+            const touch = event.touches ? event.touches[0] : event;
+            return { x: touch.clientX - rect.left, y: touch.clientY - rect.top };
+        }
+        
+        function handleInteraction(event) {
+            if (!isDragging) return;
+            event.preventDefault();
+            const pos = getEventPosition(canvas, event);
+            const dx = pos.x - centerX;
+            const dy = pos.y - centerY;
+            let angle = Math.atan2(-dy, dx); // Đảo dấu y để có góc lượng giác
+            if (angle < 0) angle += 2 * Math.PI;
+
+            // --- Logic Hút (Snapping) ---
+            isSnapped = false;
+            for (const point of snapPoints) {
+                if (Math.abs(angle - point) < snapThreshold) {
+                    angle = point;
+                    isSnapped = true;
+                    break;
+                }
+            }
+
+            currentAngle = angle;
+            update();
+        }
+
+        function updateRadiusSliderVisual() {
+            const min = parseFloat(radiusSlider.min);
+            const max = parseFloat(radiusSlider.max);
+            const val = parseFloat(radiusSlider.value);
+            const percentage = ((val - min) / (max - min)) * 100;
+            radiusVisual.style.width = `${percentage}%`;
+        }
+
+        // --- Event Listeners ---
+        radiusSlider.addEventListener('input', (e) => {
+            dynamicRadius = parseInt(e.target.value);
+            updateRadiusSliderVisual();
+            update();
+        });
+
+        canvas.addEventListener('mousedown', (e) => { isDragging = true; handleInteraction(e); });
+        canvas.addEventListener('touchstart', (e) => { isDragging = true; handleInteraction(e); });
+
+        window.addEventListener('mousemove', handleInteraction);
+        window.addEventListener('touchmove', handleInteraction);
+
+        window.addEventListener('mouseup', () => { if (isDragging) { isDragging = false; update(); } });
+        window.addEventListener('touchend', () => { if (isDragging) { isDragging = false; update(); } });
+
+        // Khởi tạo
+        window.onload = () => {
+            dynamicRadius = parseInt(radiusSlider.value);
+            updateRadiusSliderVisual();
+            update();
+        };
+    </script>
+</body>
+</html>
